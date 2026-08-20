@@ -51,7 +51,7 @@ cada una con:
 - **Dirección** — horizontal `→`, horizontal reversa `←`, vertical `↓` o vertical reversa `↑`.
 - **Bandas** — parten la imagen en franjas que se leen una tras otra. Con 2 bandas y
   dirección horizontal se recorre primero la mitad de arriba y después la de abajo.
-- **Forma de onda** — senoidal, triangular, cuadrada o sierra. Sirve para separar
+- **Instrumento** — desde osciladores crudos hasta timbres sintetizados. Es lo que separa
   tímbricamente las pistas que suenan juntas.
 
 Cada pista muestrea la imagen en su propia rejilla según hacia dónde barre, y **da la vuelta
@@ -60,6 +60,33 @@ quedar cuadrada. El ciclo que se muestra y se exporta es el de la pista más lar
 
 En el plano, cada pista dibuja su barrido en su color y marca los límites de la banda que
 está sonando.
+
+---
+
+## Instrumentos
+
+No hay samples ni librerías: cada instrumento es una receta para un pequeño sintetizador
+que se arma nota por nota con nodos de Web Audio. Al elegir uno suena una audición corta
+para que lo escuches sin tener que reproducir toda la imagen.
+
+| Familia | Instrumento | Cómo está hecho |
+|---|---|---|
+| Básicos | Senoidal, Triangular, Cuadrada, Sierra | Un oscilador con envolvente percusiva |
+| Instrumentos | **Arpa** | Sierra + paso bajo que se cierra rápido |
+| | **P. eléctrico** | FM con relación 2:1 y algo de sustain |
+| | **Campana** | FM con relación inarmónica 3.5:1 y caída larga |
+| | **Marimba** | Seno con un parcial agudo, ataque muy corto |
+| | **Órgano** | Cuatro parciales armónicos sostenidos, estilo drawbar |
+| | **Cuerdas** | Tres sierras desafinadas entre sí, ataque lento |
+| | **Flauta** | Seno casi puro con vibrato de 5.2 Hz |
+| | **Bajo** | Cuadrada con sub-octava y paso bajo resonante |
+
+Cada receta define parciales, envolvente ADSR, filtro con envolvente propia, FM y vibrato.
+Los parciales se normalizan para que ningún instrumento pegue más fuerte que otro.
+
+> Ojo con la carga: un instrumento de tres parciales con FM crea hasta seis osciladores por
+> nota. Con 6 pistas × 8 voces a 24 pasos/seg eso es mucho para el hilo de audio; si escuchas
+> cortes, baja las voces o la velocidad.
 
 ---
 
@@ -105,6 +132,9 @@ Vale la pena mirar el código si te interesa audio en el navegador; está coment
 - **Planificación** — el timing NO usa `setTimeout` para disparar notas. Un `setInterval`
   de 25 ms con lookahead de 120 ms agenda los eventos contra el reloj del `AudioContext`,
   que es la manera correcta de evitar el jitter del temporizador de JavaScript.
+- **Síntesis** — un único constructor (`dispararVoz`) interpreta la receta del instrumento y
+  arma los nodos de esa nota; se destruyen solos al terminar. Los nodos de Web Audio son
+  desechables y así no hay estado que administrar.
 - **Salida** — todas las voces pasan por una ganancia maestra y un `DynamicsCompressor`
   configurado como limitador duro (threshold −3 dB, ratio 20, knee 0). El volumen por voz
   se divide entre `√(voces × pistas)` para que sumar pistas no sature.

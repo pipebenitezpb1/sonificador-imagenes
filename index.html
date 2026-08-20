@@ -434,7 +434,54 @@ const DIRS = {
   v:  "Vertical  ↓",
   vr: "Vertical  ↑",
 };
-const ONDAS = { sine:"Senoidal", triangle:"Triangular", square:"Cuadrada", sawtooth:"Sierra" };
+// Instrumentos: cada uno es una receta para un pequeno sintetizador.
+//   partials  parciales que suenan a la vez (ratio sobre la fundamental, ganancia, onda, detune)
+//   a d s     envolvente: ataque y caida como fraccion de la duracion, y nivel de sustain (0-1)
+//   fm        modulacion de frecuencia: ratio del modulador e indice, con su propia caida
+//   filtro    paso bajo con envolvente propia (pico y base como multiplos de la nota)
+//   vibrato   LFO sobre la afinacion, en cents
+//   nivel     ajuste de volumen para emparejarlos al oido
+const INSTRUMENTOS = {
+  // --- osciladores crudos (el sonido original de la app) ---
+  triangle: { n:"Triangular", g:"B\u00e1sicos", nivel:1,
+              partials:[{ratio:1, gain:1, tipo:"triangle"}], a:.01, d:.3, s:0 },
+  sine:     { n:"Senoidal", g:"B\u00e1sicos", nivel:1.1,
+              partials:[{ratio:1, gain:1, tipo:"sine"}], a:.01, d:.3, s:0 },
+  square:   { n:"Cuadrada", g:"B\u00e1sicos", nivel:.75,
+              partials:[{ratio:1, gain:1, tipo:"square"}], a:.01, d:.3, s:0 },
+  sawtooth: { n:"Sierra", g:"B\u00e1sicos", nivel:.8,
+              partials:[{ratio:1, gain:1, tipo:"sawtooth"}], a:.01, d:.3, s:0 },
+
+  // --- instrumentos ---
+  arpa:    { n:"Arpa", g:"Instrumentos", nivel:1,
+             partials:[{ratio:1, gain:1, tipo:"sawtooth"}], a:.004, d:.5, s:0,
+             filtro:{ q:1, pico:9, base:1.6, caida:.5 } },
+  epiano:  { n:"P. el\u00e9ctrico", g:"Instrumentos", nivel:1,
+             partials:[{ratio:1, gain:1, tipo:"sine"}], a:.005, d:.45, s:.12,
+             fm:{ ratio:2, indice:2.4, caida:.28 } },
+  campana: { n:"Campana", g:"Instrumentos", nivel:.9,
+             partials:[{ratio:1, gain:1, tipo:"sine"}], a:.004, d:.7, s:0,
+             fm:{ ratio:3.5, indice:3.2, caida:.5 } },
+  marimba: { n:"Marimba", g:"Instrumentos", nivel:1.05,
+             partials:[{ratio:1, gain:1, tipo:"sine"}, {ratio:4, gain:.18, tipo:"sine"}],
+             a:.003, d:.22, s:0 },
+  organo:  { n:"\u00d3rgano", g:"Instrumentos", nivel:.6,
+             partials:[{ratio:1, gain:.7}, {ratio:2, gain:.45}, {ratio:3, gain:.25}, {ratio:4, gain:.15}],
+             a:.02, d:.1, s:.85 },
+  cuerdas: { n:"Cuerdas", g:"Instrumentos", nivel:.62,
+             partials:[{ratio:1, gain:.5, tipo:"sawtooth", detune:-7},
+                       {ratio:1, gain:.5, tipo:"sawtooth", detune:7},
+                       {ratio:2, gain:.15, tipo:"sawtooth"}],
+             a:.35, d:.2, s:.7, filtro:{ q:.7, pico:6, base:3, caida:.6 } },
+  flauta:  { n:"Flauta", g:"Instrumentos", nivel:.85,
+             partials:[{ratio:1, gain:1, tipo:"sine"}, {ratio:2, gain:.08, tipo:"sine"}],
+             a:.18, d:.15, s:.8, vibrato:{ hz:5.2, cents:9 } },
+  bajo:    { n:"Bajo", g:"Instrumentos", nivel:.9,
+             partials:[{ratio:.5, gain:.55, tipo:"sine"}, {ratio:1, gain:.45, tipo:"square"}],
+             a:.006, d:.35, s:.25, filtro:{ q:3, pico:5, base:1.2, caida:.35 } },
+};
+// orden de instrumentos para las pistas nuevas, para que no suenen todas igual
+const ROTACION = ["triangle","arpa","epiano","marimba","organo","bajo"];
 // paleta funcional para identificar cada pista sobre el plano oscuro
 const COLORES = ["#2ec24a","#d4500f","#e7dfce","#4fc3d9","#e0b83a","#c95fb5"];
 const MAX_PISTAS = COLORES.length;
@@ -552,7 +599,7 @@ function crearPista(dir) {
     id: ++numPista,
     dir: dir || "h",
     pasadas: 1,
-    onda: "triangle",
+    instr: ROTACION[pistas.length % ROTACION.length],
     activa: true,
     color: COLORES[pistas.length % COLORES.length],
     px: null, total: 0,
@@ -576,6 +623,16 @@ function borrarPista(id) {
 const opciones = (mapa, sel) => Object.entries(mapa)
   .map(([v, t]) => `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
 
+// instrumentos agrupados por familia
+function opcionesInstr(sel) {
+  const grupos = {};
+  for (const [k, v] of Object.entries(INSTRUMENTOS)) (grupos[v.g] = grupos[v.g] || []).push([k, v]);
+  return Object.entries(grupos).map(([g, items]) =>
+    `<optgroup label="${g}">` + items.map(([k, v]) =>
+      `<option value="${k}"${k === sel ? " selected" : ""}>${v.n}</option>`).join("") + "</optgroup>"
+  ).join("");
+}
+
 function renderPistas() {
   const cont = $("pistas");
   cont.innerHTML = "";
@@ -586,7 +643,7 @@ function renderPistas() {
       <div class="pcab">
         <span class="chip" style="background:${p.color}"></span>
         <b>P${String(i + 1).padStart(2, "0")}</b>
-        <span class="pinfo">${p.pasadas} banda${p.pasadas > 1 ? "s" : ""} · ${p.total || (+$("cols").value) * p.pasadas} pasos</span>
+        <span class="pinfo">${DIRS[p.dir].replace(/\s+/g, " ")} · ${p.pasadas} banda${p.pasadas > 1 ? "s" : ""}</span>
         <button class="mini" data-a="mute" type="button" aria-label="${p.activa ? "Silenciar" : "Activar"} pista">
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <rect x="1" y="1" width="8" height="8" fill="${p.activa ? "currentColor" : "none"}"
@@ -602,7 +659,7 @@ function renderPistas() {
       <div class="pctl">
         <select data-a="dir" aria-label="Dirección del barrido">${opciones(DIRS, p.dir)}</select>
         <div class="dos">
-          <select data-a="onda" aria-label="Forma de onda">${opciones(ONDAS, p.onda)}</select>
+          <select data-a="instr" aria-label="Instrumento">${opcionesInstr(p.instr)}</select>
           <label>Bandas<input type="number" data-a="pasadas" min="1" max="8" value="${p.pasadas}"></label>
         </div>
       </div>`;
@@ -618,7 +675,10 @@ function renderPistas() {
     el.querySelector('[data-a="dir"]').addEventListener("change", e => {
       p.dir = e.target.value; muestrearPista(p); ultimaClave = ""; renderPistas();
     });
-    el.querySelector('[data-a="onda"]').addEventListener("change", e => { p.onda = e.target.value; });
+    el.querySelector('[data-a="instr"]').addEventListener("change", e => {
+      p.instr = e.target.value;
+      if (!reproduciendo) probarInstrumento(p);      // audicion corta al elegirlo
+    });
     el.querySelector('[data-a="pasadas"]').addEventListener("change", e => {
       p.pasadas = Math.max(1, Math.min(8, +e.target.value || 1));
       muestrearPista(p); ultimaClave = ""; renderPistas(); actualizarMeta();
@@ -794,12 +854,99 @@ function audio() {
   return ctx;
 }
 
+// Construye y agenda UNA nota del instrumento indicado.
+// Todo se crea por nota y se destruye solo: los nodos de Web Audio son desechables.
+function dispararVoz(c, destino, ins, freq, vol, cuando, dur) {
+  const fin = cuando + dur;
+
+  // --- envolvente de amplitud (ADSR simplificado, en fracciones de la duracion) ---
+  const env = c.createGain();
+  let ataque = Math.max(0.004, (ins.a || .01) * dur);
+  if (ataque > dur * 0.6) ataque = dur * 0.6;
+  const tA = cuando + ataque;
+  let tD = tA + Math.max(0.01, (ins.d || .3) * dur);
+  if (tD > fin - 0.005) tD = fin - 0.005;
+  if (tD < tA) tD = tA;
+  const sus = Math.max(0, Math.min(1, ins.s || 0));
+
+  env.gain.setValueAtTime(0, cuando);
+  env.gain.linearRampToValueAtTime(vol, tA);
+  if (sus > 0.005) {                                  // instrumento sostenido
+    const nivelSus = Math.max(0.0001, vol * sus);
+    env.gain.exponentialRampToValueAtTime(nivelSus, tD);
+    env.gain.setValueAtTime(nivelSus, Math.max(tD, fin - 0.06));
+    env.gain.exponentialRampToValueAtTime(0.0001, fin);
+  } else {                                            // instrumento percusivo
+    env.gain.exponentialRampToValueAtTime(0.0001, fin);
+  }
+
+  // --- filtro paso bajo con envolvente propia ---
+  if (ins.filtro) {
+    const f = c.createBiquadFilter();
+    f.type = "lowpass";
+    f.Q.value = ins.filtro.q;
+    const base = Math.max(60, Math.min(16000, freq * ins.filtro.base));
+    const pico = Math.max(base, Math.min(16000, freq * ins.filtro.pico));
+    f.frequency.setValueAtTime(pico, cuando);
+    f.frequency.exponentialRampToValueAtTime(base, cuando + Math.max(0.02, (ins.filtro.caida || .4) * dur));
+    env.connect(f).connect(destino);
+  } else {
+    env.connect(destino);
+  }
+
+  // --- parciales (se normalizan para que todos los instrumentos peguen parejo) ---
+  const suma = ins.partials.reduce((t, par) => t + par.gain, 0) || 1;
+  const nodos = [];
+  for (const par of ins.partials) {
+    const o = c.createOscillator();
+    o.type = par.tipo || "sine";
+    o.frequency.value = freq * par.ratio;
+    if (par.detune) o.detune.value = par.detune;
+    const g = c.createGain();
+    g.gain.value = par.gain / suma;
+    o.connect(g).connect(env);
+    nodos.push(o);
+
+    if (ins.fm) {                                     // modulador de frecuencia sobre este parcial
+      const m = c.createOscillator();
+      m.type = "sine";
+      m.frequency.value = freq * par.ratio * ins.fm.ratio;
+      const mg = c.createGain();
+      mg.gain.setValueAtTime(freq * par.ratio * ins.fm.indice, cuando);
+      mg.gain.exponentialRampToValueAtTime(1, cuando + Math.max(0.02, (ins.fm.caida || .3) * dur));
+      m.connect(mg).connect(o.frequency);
+      nodos.push(m);
+    }
+  }
+
+  // --- vibrato opcional sobre la afinacion ---
+  if (ins.vibrato) {
+    const lfo = c.createOscillator();
+    lfo.frequency.value = ins.vibrato.hz;
+    const lg = c.createGain();
+    lg.gain.value = ins.vibrato.cents;
+    lfo.connect(lg);
+    nodos.forEach(o => lg.connect(o.detune));
+    nodos.push(lfo);
+  }
+
+  nodos.forEach(o => { o.start(cuando); o.stop(fin + 0.03); });
+}
+
+// audicion corta al cambiar de instrumento (La central)
+function probarInstrumento(p) {
+  const c = audio();
+  const ins = INSTRUMENTOS[p.instr] || INSTRUMENTOS.triangle;
+  dispararVoz(c, masterGain, ins, 440, 0.28 * (ins.nivel || 1), c.currentTime + 0.02, 0.55);
+}
+
 // dispara las voces de UN paso de UNA pista
 function tocarPaso(p, s, cuando, c, destino, nPistas) {
   const banda = Math.floor(s / p.pasos), paso = s % p.pasos;
   const fuente = $("fuente").value;
   const umbral = +$("umbral").value;
   const dur = (1 / +$("vel").value) * 1.6;   // notas un poco solapadas
+  const ins = INSTRUMENTOS[p.instr] || INSTRUMENTOS.triangle;
 
   for (let y = 0; y < p.voces; y++) {
     const idx = indicePx(p, paso, y, banda);
@@ -809,16 +956,8 @@ function tocarPaso(p, s, cuando, c, destino, nPistas) {
 
     const freq = valorANota(valorDe(r, g, b, fuente));
     // brillo → volumen; se reparte por raíz(voces × pistas) para sumar sin saturar
-    const vol = (0.25 + 0.55 * lum) / Math.sqrt(p.voces * nPistas);
-
-    const o = c.createOscillator();
-    o.type = p.onda; o.frequency.value = freq;
-    const gain = c.createGain();
-    gain.gain.setValueAtTime(0, cuando);
-    gain.gain.linearRampToValueAtTime(vol, cuando + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, cuando + dur);
-    o.connect(gain).connect(destino);
-    o.start(cuando); o.stop(cuando + dur + 0.02);
+    const vol = (0.25 + 0.55 * lum) * (ins.nivel || 1) / Math.sqrt(p.voces * nPistas);
+    dispararVoz(c, destino, ins, freq, vol, cuando, dur);
   }
 }
 
