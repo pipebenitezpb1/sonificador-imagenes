@@ -1,0 +1,8 @@
+# temporales del sistema
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# audio exportado de prueba
+sonificado-*.mp3
+sonificado-*.wav
