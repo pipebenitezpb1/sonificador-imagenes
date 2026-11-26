@@ -162,3 +162,33 @@ Space Mono y Barlow. Incluye modo oscuro automático según la preferencia del s
 ## Licencia
 
 MIT — haz lo que quieras con esto.
+
+---
+
+## Ficha para el Taller de Diseño de Interfaces
+
+**Unidad 1 · Interfaces Sonoras · Entrega 4.2 (sonificación de imagen)** · Taller de Diseño de Interfaces, Universidad Adolfo Ibáñez · 2026 · Ficha en el portafolio: [https://portafolio.insta3d.cl/sonificacion/](https://portafolio.insta3d.cl/sonificacion/)
+
+### Objetivos
+- Traducir una imagen a sonido con reglas claras y audibles.
+- Permitir escuchar y exportar el resultado sin instalar nada.
+
+### Público y contexto de uso
+Estudiantes y público general que quieren «oír» una imagen; también como recurso de accesibilidad para describir imágenes con sonido.
+
+### Proceso e iteraciones
+Primera versión: barrido multipista con exportación a MP3. Segunda: instrumentos sintetizados por pista en vez de solo forma de onda.
+
+| Dimensión de la imagen | Parámetro sonoro |
+|---|---|
+| Posición X | Tiempo |
+| Posición Y | Voces (polifonía) |
+| Color | Altura de la nota |
+| Brillo | Volumen (oscuro = silencio) |
+
+La sonificación de datos (Entrega 4.1) está en el repositorio [sonificacion-datos](https://github.com/pipebenitezpb1/sonificacion-datos).
+
+> 📌 **Por aportar:** capturas de la interfaz e imágenes de prueba con su resultado.
+
+### Video demostrativo
+> 📌 **Por aportar:** video sonificando una imagen, subido a YouTube y enlazado aquí.
